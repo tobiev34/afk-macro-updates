@@ -5,7 +5,7 @@ CoordMode("Mouse", "Screen")
 SendMode("Input")
 
 ; ==============================================================================
-;  AFK MACRO V2 - Snipe for Animals (Roblox)
+;  AFK MACRO BETA - Snipe for Animals (Roblox)
 ;  Created by mysoul
 ;
 ;  Hotkeys:
@@ -27,6 +27,8 @@ global StateTimer := 0
 global RunStartTime := 0
 global WalkStartTime := 0
 global ResetAttempts := 0
+global ScopeStuckStart := 0
+global MovementWatchStart := 0
 global InScopeView := false
 global ShotFired := false
 global TrackingTarget := false
@@ -171,7 +173,7 @@ CheckForScriptUpdate(false)
 C_BG := "0E0E14", C_PANEL := "171722", C_FIELD := "222230", C_ACCENT := "7C4DFF"
 C_GREEN := "1E9E5A", C_RED := "B3263A", C_TXT := "F4F4F8", C_SUB := "8A8A9C", C_DIM := "58586E"
 
-MainGui := Gui("+AlwaysOnTop -Caption +ToolWindow", "AFK Macro V2 - mysoul,pigeon")
+MainGui := Gui("+AlwaysOnTop -Caption +ToolWindow", "AFK Macro Beta - mysoul,pigeon")
 MainGui.BackColor := C_BG
 MainGui.MarginX := 14, MainGui.MarginY := 0
 
@@ -181,7 +183,7 @@ lblTitle := MainGui.AddText("x12 y10 w118 h22 0x200", "AFK MACRO")
 lblTitle.OnEvent("Click", (*) => PostMessage(0xA1, 2, , , "ahk_id " MainGui.Hwnd))
 
 MainGui.SetFont("s7 bold cFFFFFF", "Segoe UI")
-MainGui.AddText("x+2 yp+5 w24 h15 Center 0x200 Background" C_ACCENT, "V2")
+MainGui.AddText("x+2 yp+5 w24 h15 Center 0x200 Background" C_ACCENT, "BETA")
 
 MainGui.SetFont("s10 c" C_SUB, "Segoe UI")
 btnQuit := MainGui.AddText("x198 y8 w34 h24 Center 0x200", "✕")
@@ -402,7 +404,7 @@ F11:: CheckForScriptUpdate(true)
 ;  CORE ENGINE
 ; ==============================================================================
 StartMacro() {
-    global IsRunning, CurrentState, StateTimer, RunStartTime, WalkStartTime, ResetAttempts, InScopeView, ShotFired, RangeReady, AimLeveled, ContinueAfterHunt
+    global IsRunning, CurrentState, StateTimer, RunStartTime, WalkStartTime, ScopeStuckStart, MovementWatchStart, ResetAttempts, InScopeView, ShotFired, RangeReady, AimLeveled, ContinueAfterHunt
     if IsRunning
         return
     SyncSettingsFromGui()
@@ -419,6 +421,8 @@ StartMacro() {
     CurrentState := "INIT"
     StateTimer := A_TickCount
     WalkStartTime := StateTimer
+    ScopeStuckStart := 0
+    MovementWatchStart := StateTimer
     ResetAttempts := 0
     ContinueAfterHunt := false
     InScopeView := false
@@ -446,14 +450,12 @@ StopMacro(msg := "STOPPED") {
 }
 
 MainLoop() {
-    global CurrentState, StateTimer, WalkStartTime, ResetAttempts, InScopeView, ShotFired, RangeReady, AimLeveled, PostHuntClicked, ContinueAfterHunt, TrackingTarget
+    global CurrentState, StateTimer, WalkStartTime, ScopeStuckStart, MovementWatchStart, ResetAttempts, InScopeView, ShotFired, RangeReady, AimLeveled, PostHuntClicked, ContinueAfterHunt, TrackingTarget
     global SweepOffset, SweepDirection, HuntsCompleted, SellQueued, EquipQueued, TrainingActive, TrainPhase
     global TrainEndTime, NextTrainTime, LastTrainFire, LastX2Check, LastX2Click
     global StatShots, StatX2, StatEquips, StatSells, ActiveFloorColors
 
     if !IsRunning
-        return
-    if TrackingTarget
         return
     if !WinExist(TargetWindow) {
         StopMacro("ROBLOX CLOSED")
@@ -464,12 +466,35 @@ MainLoop() {
         return
     }
 
+    now := A_TickCount
+    if (InScopeView && ScopeStuckStart && now - ScopeStuckStart >= 60000)
+        || (!InScopeView && CurrentState = "WALK_LINE" && MovementWatchStart && now - MovementWatchStart >= 60000) {
+        SetBanner("AUTO RESET · NO PROGRESS", "FFB547")
+        ExecuteRespawn()
+        Sleep(Opt["RespawnMs"])
+        if !IsRunning
+            return
+        ReleaseAllKeys()
+        InScopeView := false
+        ShotFired := false
+        RangeReady := false
+        AimLeveled := false
+        TrackingTarget := false
+        ContinueAfterHunt := false
+        ScopeStuckStart := 0
+        MovementWatchStart := A_TickCount
+        StateTimer := MovementWatchStart
+        CurrentState := "PREP_CAMERA"
+        return
+    }
+
+    if TrackingTarget
+        return
+
     WinGetClientPos(&wx, &wy, &ww, &wh, TargetWindow)
     scale := wh / 1080
     cx := wx + ww // 2
     cy := wy + wh // 2
-    now := A_TickCount
-
     ; 1. Background x2 Reward Clicker
     if Opt["X2Enabled"] && (now - LastX2Check > 350) && (now - LastX2Click > 500) {
         LastX2Check := now
@@ -533,6 +558,7 @@ MainLoop() {
     if !InScopeView {
         ReleaseAllKeys()
         InScopeView := true
+        ScopeStuckStart := now
         ContinueAfterHunt := false
         ShotFired := false
         RangeReady := false
@@ -634,7 +660,7 @@ SmoothSweep() {
 ;  MOVEMENT, SELLING & EQUIPPING
 ; ==============================================================================
 HandleWorldMovement(wx, wy, ww, wh, cx, cy, scale) {
-    global CurrentState, StateTimer, WalkStartTime, ResetAttempts, SellQueued, EquipQueued, HuntsCompleted, StatEquips, StatSells, PostHuntClicked, ContinueAfterHunt
+    global CurrentState, StateTimer, WalkStartTime, ScopeStuckStart, MovementWatchStart, ResetAttempts, SellQueued, EquipQueued, HuntsCompleted, StatEquips, StatSells, PostHuntClicked, ContinueAfterHunt
     now := A_TickCount
 
     if CurrentState = "POST_HUNT" {
@@ -740,6 +766,7 @@ HandleWorldMovement(wx, wy, ww, wh, cx, cy, scale) {
             DllCall("mouse_event", "UInt", 0x0010, "Int", 0, "Int", 0, "UInt", 0, "UPtr", 0)
         }
         WalkStartTime := A_TickCount
+        MovementWatchStart := WalkStartTime
         CurrentState := "WALK_LINE"
         return
     }
@@ -1511,12 +1538,15 @@ LowestActivePrio() {
 EffectiveRarityPriority(item) => item.Prio - (item.Name = "COSMIC" ? 1 : 0)
 
 ExecuteRespawn() {
+    global ScopeStuckStart, MovementWatchStart
     ReleaseAllKeys()
     Send("{Esc}")
     Sleep(550)
     Send("r")
     Sleep(500)
     Send("{Enter}")
+    ScopeStuckStart := 0
+    MovementWatchStart := A_TickCount
 }
 
 CheckForScriptUpdate(manual := false) {
