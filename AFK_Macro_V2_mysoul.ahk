@@ -149,7 +149,7 @@ global Opt := Map(
     "X2Tol",         35,
     "Opacity",       230,
     "Sounds",        true,
-    "UpdateUrl",     "",
+    "UpdateUrl",     "https://raw.githubusercontent.com/tobiev34/afk-macro-updates/master/AFK_Macro_V2_mysoul.ahk",
     "SellPath",      "0:d:1|2500:d:0|4969:s:1|5172:s:0|5700:end:0",
     "TrainPath",     ""
 )
