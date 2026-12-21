@@ -90,6 +90,11 @@ global HeldMoveKeys := Map("w", false, "a", false, "s", false, "d", false,
 
 ; Rarity Definitions
 global Rarities := [
+    {Name: "COMMON",    Hex: "A7A7A7", Enabled: false, Prio: 9},
+    {Name: "UNCOMMON",  Hex: "58C95C", Enabled: false, Prio: 8},
+    {Name: "RARE",      Hex: "58A6FF", Enabled: false, Prio: 7},
+    {Name: "EPIC",      Hex: "C878FF", Enabled: false, Prio: 6},
+    {Name: "LEGENDARY", Hex: "FFC857", Enabled: false, Prio: 5},
     {Name: "SECRET",   Hex: "9A9BA8", Enabled: true,  Prio: 4},
     {Name: "ANCIENT",  Hex: "D2A862", Enabled: true,  Prio: 2},
     {Name: "MYTHIC",   Hex: "E8673C", Enabled: false, Prio: 5},
@@ -275,7 +280,7 @@ SetGui.AddText("x196 y70 w66", "PRIORITY")
 
 RarityCtrls := []
 for i, r in Rarities {
-    yRow := 88 + (i - 1) * 21
+    yRow := 88 + (i - 1) * 19
     SetGui.SetFont("s8 bold cFFFFFF", "Segoe UI")
     b := SetGui.AddText("x24 y" yRow " w164 h18 Center 0x200 Background" (r.Enabled ? C_GREEN : "3A2A30"), r.Name ": " (r.Enabled ? "ON" : "OFF"))
     b.OnEvent("Click", ToggleRarity.Bind(i))
@@ -774,6 +779,18 @@ HandleWorldMovement(wx, wy, ww, wh, cx, cy, scale) {
     if CurrentState = "WALK_LINE" {
         if now - WalkStartTime > 14000
             WalkStartTime := now
+        if Opt["SelectedBiome"] != "Auto" && BiomeFloors.Has(Opt["SelectedBiome"]) {
+            ActiveFloorColors := BiomeFloors[Opt["SelectedBiome"]].Clone()
+            if VerifyBiomeAtCrosshair(cx, cy, scale) {
+                if HeldMoveKeys["Down"] {
+                    Send("{Down up}")
+                    HeldMoveKeys["Down"] := false
+                }
+                MovementWatchStart := now
+                SetBanner("STOPPED · " Opt["SelectedBiome"], "3DDC84")
+                return
+            }
+        }
         if Opt["SelectedBiome"] = "Auto"
             SetBanner("AUTO · MOVING BACKWARD ON PAD", "3DDC84")
         else
@@ -1356,6 +1373,20 @@ VerifyGroundMatch(lx, ly, scale) {
         for fc in ActiveFloorColors {
             if ColorDist(c, fc) <= 55
                 return true
+        }
+    }
+    return false
+}
+
+VerifyBiomeAtCrosshair(cx, cy, scale) {
+    for gyOffset in [24, 55, 85] {
+        gy := cy + Round(gyOffset * scale)
+        for dx in [-90, -45, 0, 45, 90] {
+            c := PixelGetColor(cx + Round(dx * scale), gy)
+            for fc in ActiveFloorColors {
+                if ColorDist(c, fc) <= 55
+                    return true
+            }
         }
     }
     return false
