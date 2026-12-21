@@ -1379,17 +1379,42 @@ VerifyGroundMatch(lx, ly, scale) {
 }
 
 VerifyBiomeAtCrosshair(cx, cy, scale) {
-    for gyOffset in [24, 55, 85] {
+    samples := []
+    for gyOffset in [24, 40, 55, 70, 85] {
         gy := cy + Round(gyOffset * scale)
         for dx in [-90, -45, 0, 45, 90] {
-            c := PixelGetColor(cx + Round(dx * scale), gy)
-            for fc in ActiveFloorColors {
-                if ColorDist(c, fc) <= 55
-                    return true
-            }
+            samples.Push(PixelGetColor(cx + Round(dx * scale), gy))
         }
     }
-    return false
+
+    selectedBiome := Opt["SelectedBiome"]
+    if selectedBiome = "Auto" || !BiomeFloors.Has(selectedBiome)
+        return false
+
+    selectedScore := 0
+    runnerUpScore := 0
+    for biomeName, floorColors in BiomeFloors {
+        if biomeName = "Auto"
+            continue
+        zoneScore := 0
+        for c in samples {
+            matched := false
+            for fc in floorColors {
+                if ColorDist(c, fc) <= 55 {
+                    matched := true
+                    break
+                }
+            }
+            if matched
+                zoneScore += 1
+        }
+        if biomeName = selectedBiome
+            selectedScore := zoneScore
+        else if zoneScore > runnerUpScore
+            runnerUpScore := zoneScore
+    }
+
+    return selectedScore >= 6 && selectedScore >= runnerUpScore + 2
 }
 
 LocateOrangeLine(wx, wy, ww, wh, cx, cy, scale, &lx, &ly) {
