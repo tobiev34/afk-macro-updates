@@ -303,6 +303,7 @@ for k, _ in BiomeFloors
 SetGui.SetFont("s8 c" C_TXT, "Segoe UI")
 ddlBiome := SetGui.AddDropDownList("x154 y408 w108 r12 Background" C_FIELD, biomeList)
 ddlBiome.Text := Opt["SelectedBiome"]
+ddlBiome.OnEvent("Change", UpdateSelectedBiome)
 
 SetGui.SetFont("s8 c" C_TXT, "Segoe UI")
 SetGui.AddText("x24 y438 w164 h22 0x200", "Hold out for best (sec):")
@@ -782,6 +783,10 @@ HandleWorldMovement(wx, wy, ww, wh, cx, cy, scale) {
         if Opt["SelectedBiome"] != "Auto" && BiomeFloors.Has(Opt["SelectedBiome"]) {
             ActiveFloorColors := BiomeFloors[Opt["SelectedBiome"]].Clone()
             if VerifyBiomeAtCrosshair(cx, cy, scale) {
+                if HeldMoveKeys["Up"] {
+                    Send("{Up up}")
+                    HeldMoveKeys["Up"] := false
+                }
                 if HeldMoveKeys["Down"] {
                     Send("{Down up}")
                     HeldMoveKeys["Down"] := false
@@ -794,12 +799,28 @@ HandleWorldMovement(wx, wy, ww, wh, cx, cy, scale) {
         if Opt["SelectedBiome"] = "Auto"
             SetBanner("AUTO · MOVING BACKWARD ON PAD", "3DDC84")
         else
-            SetBanner(ContinueAfterHunt ? "RETURNING TO AREA" : "MOVING BACKWARD TO AREA", "3DDC84")
-        HoldMoveKeys(false, false, true, false)
-        if HeldMoveKeys["Down"] != true
-            Send("{Down down}")
-        HeldMoveKeys["Down"] := true
-        for key in ["Up", "Left", "Right"] {
+            SetBanner(ContinueAfterHunt ? "RETURNING TO AREA" : "MOVING FORWARD TO " Opt["SelectedBiome"], "3DDC84")
+
+        if Opt["SelectedBiome"] = "Auto" {
+            if HeldMoveKeys["Up"] {
+                Send("{Up up}")
+                HeldMoveKeys["Up"] := false
+            }
+            HoldMoveKeys(false, false, true, false)
+            if HeldMoveKeys["Down"] != true
+                Send("{Down down}")
+            HeldMoveKeys["Down"] := true
+        } else {
+            if HeldMoveKeys["Down"] {
+                Send("{Down up}")
+                HeldMoveKeys["Down"] := false
+            }
+            HoldMoveKeys(false, false, false, false)
+            if HeldMoveKeys["Up"] != true
+                Send("{Up down}")
+            HeldMoveKeys["Up"] := true
+        }
+        for key in ["Left", "Right"] {
             if HeldMoveKeys.Has(key) && HeldMoveKeys[key] {
                 Send("{" key " up}")
                 HeldMoveKeys[key] := false
@@ -1954,6 +1975,11 @@ SyncSettingsFromGui() {
     Opt["X2Color"]       := RegExMatch(edX2Hex.Value, "^[0-9A-Fa-f]{6}$") ? edX2Hex.Value : "FFF80C"
     Opt["X2Tol"]         := Integer(edX2Tol.Value || 35)
     Opt["UpdateUrl"]     := Trim(edUpdateUrl.Value)
+}
+
+UpdateSelectedBiome(*) {
+    global Opt, ddlBiome
+    Opt["SelectedBiome"] := ddlBiome.Text
 }
 
 SaveConfig() {
