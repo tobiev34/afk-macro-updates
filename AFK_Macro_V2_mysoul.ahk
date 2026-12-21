@@ -615,6 +615,15 @@ MainLoop() {
         return
     }
 
+    activeRarityCount := 0
+    for r in Rarities
+        if r.Enabled
+            activeRarityCount += 1
+    if activeRarityCount = 0 {
+        SetBanner("NO RARITIES ENABLED", "FF5A6A")
+        return
+    }
+
     ; Search for matching rarity label near crosshair
     rad := Round(300 * scale)
     if ScanForRarity(cx, cy, rad, scale, &targetX, &targetY, &rarityName) {
@@ -1379,7 +1388,21 @@ SampleFloorUnderCrosshair(cx, cy, scale) {
     global ActiveFloorColors
     biome := Opt["SelectedBiome"]
     if biome != "Auto" && BiomeFloors.Has(biome) {
-        ActiveFloorColors := BiomeFloors[biome].Clone()
+        knownColors := BiomeFloors[biome]
+        sampledColors := []
+        knownMatch := false
+        for dx in [-45, 0, 45]
+            sampledColors.Push(PixelGetColor(cx + Round(dx * scale), cy + Round(24 * scale)))
+        for c in sampledColors
+            for fc in knownColors
+                if ColorDist(c, fc) <= 55 {
+                    knownMatch := true
+                    break
+                }
+        if knownMatch
+            ActiveFloorColors := knownColors.Clone()
+        else
+            ActiveFloorColors := sampledColors
         return
     }
     ActiveFloorColors := []
